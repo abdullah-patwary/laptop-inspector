@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Second-Hand Laptop A-Z Inspector</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --border: #263349;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --pass: #10b981;
+    --warn: #f59e0b;
+    --fail: #ef4444;
+    --info: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(11, 17, 32, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .header-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .score-pill {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all .15s ease;
+  }
+  button:hover { border-color: var(--accent); background: #26354d; }
+  button.primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+  button.primary:hover { background: #0369a1; }
+  button.btn-pass { background: rgba(16,185,129,.15); border-color: var(--pass); color: #6ee7b7; }
+  button.btn-fail { background: rgba(239,68,68,.15); border-color: var(--fail); color: #fca5a5; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  nav.tabs {
+    display: flex;
+    gap: 8px;
+    padding: 14px 24px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    overflow-x: auto;
+  }
+  nav.tabs button {
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 8px 8px 0 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+  nav.tabs button.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: rgba(56, 189, 248, 0.08);
+  }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .card-cat { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
+  .card-title { font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .card-headline { font-size: 13px; color: var(--accent); margin-bottom: 12px; font-weight: 600; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .b-pass { background: rgba(16,185,129,.15); color: #34d399; border: 1px solid rgba(16,185,129,.4); }
+  .b-warning { background: rgba(245,158,11,.15); color: #fbbf24; border: 1px solid rgba(245,158,11,.4); }
+  .b-fail { background: rgba(239,68,68,.15); color: #f87171; border: 1px solid rgba(239,68,68,.4); }
+  .b-info { background: rgba(96,165,250,.15); color: #93c5fd; border: 1px solid rgba(96,165,250,.4); }
+  .b-untested { background: rgba(148,163,184,.12); color: #94a3b8; border: 1px solid rgba(148,163,184,.3); }
+
+  .kv-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .kv-table td { padding: 5px 0; border-bottom: 1px solid rgba(38,51,73,.6); vertical-align: top; }
+  .kv-table td:first-child { color: var(--muted); width: 42%; padding-right: 8px; }
+  .card-note {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(30, 41, 59, 0.7);
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+
+  /* Interactive Widgets */
+  .test-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .test-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .test-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  /* Keyboard */
+  .kb-wrap {
+    background: #090e1a;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    overflow-x: auto;
+  }
+  .kb-row { display: flex; gap: 5px; margin-bottom: 5px; }
+  .kb-key {
+    min-width: 38px;
+    height: 36px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid #334155;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: #cbd5e1;
+    user-select: none;
+  }
+  .kb-key.hit { background: rgba(16,185,129,.25); border-color: var(--pass); color: #6ee7b7; }
+  .kb-key.active-now { background: #0ea5e9; color: #fff; transform: scale(0.95); }
+
+  /* Trackpad */
+  .trackpad-box {
+    height: 180px;
+    border: 2px dashed #334155;
+    border-radius: 12px;
+    background: #090e1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--muted);
+    user-select: none;
+  }
+
+  /* Meters & Video */
+  .meter-bar { height: 14px; background: #090e1a; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #10b981, #38bdf8); transition: width 0.06s; }
+  video#camPreview { width: 100%; max-width: 360px; border-radius: 10px; background: #000; border: 1px solid var(--border); display: block; margin-top: 10px; }
+
+  /* Display Fullscreen Overlay */
+  #displayOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 30px;
+    cursor: pointer;
+  }
+  #displayOverlay .hint {
+    background: rgba(0,0,0,0.65);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    pointer-events: none;
+  }
+
+  /* Stress Chart */
+  .stress-box { background: #090e1a; border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-top: 14px; }
+  .progress-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 10px 0; }
+  .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width .3s; }
+
+  /* Report Table */
+  .rep-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .rep-table th, .rep-table td { padding: 11px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  .rep-table th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+
+  @media print {
+    header, nav.tabs, .no-print { display: none !important; }
+    body { background: #fff; color: #000; }
+    .tab-panel { display: none !important; }
+    #tab-report { display: block !important; }
+    .card, .test-section { border: 1px solid #ccc; background: #fff; color: #000; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Second-Hand Laptop A–Z Inspector</h1>
+    <p id="sysSubtitle">Scanning system hardware & locks...</p>
+  </div>
+  <div class="header-right">
+    <div class="score-pill" id="headerScore">Score: -- / 100</div>
+    <button onclick="runAudit()">Re-run Auto Audit</button>
+    <button class="primary" onclick="switchTab('report')">View Final Report</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="active" data-tab="audit" onclick="switchTab('audit')">1. Auto System Audit</button>
+  <button data-tab="stress" onclick="switchTab('stress')">2. CPU Stress Test</button>
+  <button data-tab="interactive" onclick="switchTab('interactive')">3. Interactive Hardware Tests</button>
+  <button data-tab="report" onclick="switchTab('report')">4. Final A–Z Report Card</button>
+</nav>
+
+<main>
+  <!-- TAB 1: AUTO AUDIT -->
+  <section id="tab-audit" class="tab-panel active">
+    <div id="auditLoading" class="card">Running automated hardware, battery, SSD, security & driver checks...</div>
+    <div id="auditGrid" class="grid"></div>
+  </section>
+
+  <!-- TAB 2: CPU STRESS TEST -->
+  <section id="tab-stress" class="tab-panel">
+    <div class="test-section">
+      <div class="test-header">
+        <div>
+          <h2 style="margin:0;font-size:18px">CPU Thermal & Stability Stress Test</h2>
+          <p style="margin:4px 0 0;color:var(--muted);font-size:13px">Loads all CPU threads at 100% to check for overheating, thermal throttling, noisy fans, or sudden shutdowns.</p>
+        </div>
+        <div class="test-actions">
+          <select id="stressDuration" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);padding:8px 12px;border-radius:8px">
+            <option value="15">15 Seconds (Quick)</option>
+            <option value="30">30 Seconds (Recommended)</option>
+            <option value="60">60 Seconds (Thorough)</option>
+          </select>
+          <button class="primary" id="btnStartStress" onclick="startStressTest()">Start Stress Test</button>
+        </div>
+      </div>
+      <div id="stressStatus" style="font-size:13px;color:var(--muted)">Ready. Plug in the charger if you want to test max turbo boost heat.</div>
+      <div class="progress-track"><div class="progress-fill" id="stressProgress"></div></div>
+      <div id="stressResult" class="stress-box" style="display:none"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: INTERACTIVE HARDWARE TESTS -->
+  <section id="tab-interactive" class="tab-panel">
+
+    <!-- Display Test -->
+    <div class="test-section">
+      <div class="test-header">
+        <div>
+          <h3 style="margin:0">A. Display Dead Pixel, White Spot & Backlight Bleed</h3>
+          <small style="color:var(--muted)">Opens fullscreen solid colors. Click anywhere or press Space to switch colors; ESC to exit.</small>
+        </div>
+        <div class="test-actions">
+          <span class="badge b-untested" id="badge-display">NOT TESTED</span>
+          <button class="primary" onclick="startDisplayTest()">Launch Fullscreen Test</button>
+          <button class="btn-pass" onclick="markTest('display','pass','No dead pixels, spots, or flicker observed')">Mark Pass</button>
+          <button class="btn-fail" onclick="markTest('display','fail','Dead pixels / spots / backlight issue found')">Mark Fail</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Keyboard Test -->
+    <div class="test-section">
+      <div class="test-header">
+        <div>
+          <h3 style="margin:0">B. Keyboard All-Key Tester</h3>
+          <small style="color:var(--muted)">Click inside or press keys on the keyboard. Keys turn green when registered. <b id="kbCount">0</b> keys tested. Last key: <code id="kbLast">-</code></small>
+        </div>
+        <div class="test-actions">
+          <span class="badge b-untested" id="badge-keyboard">NOT TESTED</span>
+          <button onclick="resetKeyboard()">Reset</button>
+          <button class="btn-pass" onclick="markTest('keyboard','pass','All keys registered properly')">Mark Pass</button>
+          <button class="btn-fail" onclick="markTest('keyboard','fail','One or more keys failed or stuck')">Mark Fail</button>
+        </div>
+      </div>
+      <div class="kb-wrap" id="keyboardGrid"></div>
+    </div>
+
+    <!-- Trackpad Test -->
+    <div class="test-section">
+      <div class="test-header">
+        <div>
+          <h3 style="margin:0">C. Trackpad / Touchpad & Clicks</h3>
+          <small style="color:var(--muted)">Move cursor, left-click, right-click, and two-finger scroll inside the box below.</small>
+        </div>
+        <div class="test-actions">
+          <span class="badge b-untested" id="badge-trackpad">NOT TESTED</span>
+          <button class="btn-pass" onclick="markTest('trackpad','pass','Cursor movement, clicks, and scroll work smoothly')">Mark Pass</button>
+          <button class="btn-fail" onclick="markTest('trackpad','fail','Trackpad unresponsive or click issues')">Mark Fail</button>
+        </div>
+      </div>
+      <div class="trackpad-box" id="trackpadBox" oncontextmenu="return false">
+        <div>Move cursor, click & scroll here</div>
+        <div id="tpStats" style="margin-top:8px;color:var(--accent);font-weight:600">Moves: 0 | Left: 0 | Right: 0 | Scroll: 0</div>
+      </div>
+    </div>
+
+    <!-- Speaker Stereo Test -->
+    <div class="test-section">
+      <div class="test-header">
+        <div>
+          <h3 style="margin:0">D. Speakers (Left / Right Stereo & Distortion)</h3>
+          <small style="color:var(--muted)">Play test tones to check both speakers for crackling or dead channels.</small>
+        </div>
+        <div class="test-actions">
+          <span class="badge b-untested" id="badge-speaker">NOT TESTED</span>
+          <button onclick="playTone(-1, 440)">Left Speaker</button>
+          <button onclick="playTone(1, 520)">Right Speaker</button>
+          <button onclick="playTone(0, 440)">Both Stereo</button>
+          <button class="btn-pass" onclick="markTest('speaker','pass','Both left and right speakers clear')">Mark Pass</button>
+          <button class="btn-fail" onclick="markTest('speaker','fail','Distorted or dead speaker channel')">Mark Fail</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Webcam & Mic Test -->
+    <div class="test-section">
+      <div class="test-header">
+        <div>
+          <h3 style="margin:0">E. Webcam & Microphone Test</h3>
+          <small style="color:var(--muted)">Grant browser permission to preview camera & live microphone level.</small>
+        </div>
+        <div class="test-actions">
+          <button class="primary" onclick="startCamMic()">Start Cam & Mic</button>
+          <button onclick="stopCamMic()">Stop</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <b>Webcam</b> <span class="badge b-untested" id="badge-webcam">NOT TESTED</span>
+          </div>
+          <div class="test-actions" style="margin-bottom:8px">
+            <button class="btn-pass" onclick="markTest('webcam','pass','Webcam video clear')">Cam Pass</button>
+            <button class="btn-fail" onclick="markTest('webcam','fail','Webcam missing or blurry/broken')">Cam Fail</button>
+          </div>
+          <video id="camPreview" autoplay muted playsinline></video>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <b>Microphone Level</b> <span class="badge b-untested" id="badge-mic">NOT TESTED</span>
+          </div>
+          <div class="test-actions" style="margin-bottom:8px">
+            <button class="btn-pass" onclick="markTest('mic','pass','Microphone picks up voice clearly')">Mic Pass</button>
+            <button class="btn-fail" onclick="markTest('mic','fail','Microphone not working or noisy')">Mic Fail</button>
+          </div>
+          <div class="meter-bar"><div class="meter-fill" id="micMeter"></div></div>
+          <p id="micInfo" style="font-size:12px;color:var(--muted);margin-top:8px">Speak near the mic after clicking "Start Cam & Mic".</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live USB / HDMI / Ports Test -->
+    <div class="test-section">
+      <div class="test-header">
+        <div>
+          <h3 style="margin:0">F. Live USB / Pendrive / HDMI Port Plug-in Detector</h3>
+          <small style="color:var(--muted)">Start detector, then plug a pendrive into each USB port (or HDMI monitor) one by one to verify live recognition.</small>
+        </div>
+        <div class="test-actions">
+          <span class="badge b-untested" id="badge-ports">NOT TESTED</span>
+          <button class="primary" id="btnPortPoll" onclick="togglePortMonitor()">Start Live Port Detector</button>
+          <button class="btn-pass" onclick="markTest('ports','pass','All tested USB/HDMI/Audio ports detected devices')">Mark Pass</button>
+          <button class="btn-fail" onclick="markTest('ports','fail','One or more ports failed to detect device')">Mark Fail</button>
+        </div>
+      </div>
+      <div id="portsLiveLog" style="font-size:13px;color:var(--muted);background:#090e1a;padding:12px;border-radius:8px;border:1px solid var(--border)">
+        Detector idle. Click "Start Live Port Detector" before plugging devices.
+      </div>
+    </div>
+
+  </section>
+
+  <!-- TAB 4: FINAL REPORT -->
+  <section id="tab-report" class="tab-panel">
+    <div class="test-section">
+      <div class="test-header">
+        <div>
+          <h2 style="margin:0" id="finalVerdictTitle">Overall Verdict: --</h2>
+          <p style="margin:4px 0 0;color:var(--muted);font-size:13px" id="finalVerdictSub">Complete automated audit + interactive tests for the most accurate score.</p>
+        </div>
+        <div class="test-actions no-print">
+          <button class="primary" onclick="exportHtmlReport()">Save HTML Report to Disk</button>
+          <button onclick="window.print()">Print / Save PDF</button>
+        </div>
+      </div>
+      <div id="exportBanner" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;background:rgba(16,185,129,.15);border:1px solid var(--pass);font-size:13px"></div>
+      <table class="rep-table">
+        <thead><tr><th style="width:26%">Check Area</th><th style="width:14%">Status</th><th>Summary & Findings</th></tr></thead>
+        <tbody id="finalReportBody"></tbody>
+      </table>
+      <div class="card-note" style="margin-top:16px">
+        <b>Manual Final Checklist (Cannot be automated):</b>
+        1. Reboot into BIOS Setup (F2/F10/F12/Enter) to confirm there is <b>no BIOS Supervisor Password</b>.
+        2. Inspect physical hinges, screw marks, cracks, and charger cable condition.
+        3. Verify seller's ID / original purchase invoice.
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Fullscreen Display Overlay -->
+<div id="displayOverlay" onclick="nextDisplayColor()">
+  <div class="hint" id="displayHint">Pure White — Click or press Space for next color (ESC to exit)</div>
+</div>
+
+<script>
+const state = {
+  audit: null,
+  stress: null,
+  interactive: {
+    display:  { title: 'Display (Dead Pixels / Bleed)', status: 'untested', notes: 'Not tested yet' },
+    keyboard: { title: 'Keyboard All Keys', status: 'untested', notes: 'Not tested yet' },
+    trackpad: { title: 'Trackpad & Clicks', status: 'untested', notes: 'Not tested yet' },
+    speaker:  { title: 'Speakers (L/R Stereo)', status: 'untested', notes: 'Not tested yet' },
+    webcam:   { title: 'Webcam', status: 'untested', notes: 'Not tested yet' },
+    mic:      { title: 'Microphone', status: 'untested', notes: 'Not tested yet' },
+    ports:    { title: 'USB / HDMI / Ports', status: 'untested', notes: 'Not tested yet' }
+  }
+};
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function badgeHtml(st) {
+  const map = { pass: 'b-pass', warning: 'b-warning', fail: 'b-fail', info: 'b-info', untested: 'b-untested' };
+  const lbl = st === 'untested' ? 'NOT TESTED' : st.toUpperCase();
+  return `<span class="badge ${map[st] || 'b-info'}">${lbl}</span>`;
+}
+
+function switchTab(id) {
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+  if (id === 'report') renderFinalReport();
+}
+
+function computeOverall() {
+  let score = 100;
+  let fails = 0, warns = 0;
+  if (state.audit) {
+    for (const c of state.audit.checks) {
+      if (c.status === 'fail') { score -= 25; fails++; }
+      else if (c.status === 'warning') { score -= 10; warns++; }
+    }
+  }
+  if (state.stress) {
+    if (state.stress.status === 'fail') { score -= 20; fails++; }
+    else if (state.stress.status === 'warning') { score -= 8; warns++; }
+  }
+  for (const k of Object.keys(state.interactive)) {
+    const st = state.interactive[k].status;
+    if (st === 'fail') { score -= 15; fails++; }
+  }
+  score = Math.max(0, score);
+  let verdict = 'GOOD TO BUY (All Passed)';
+  if (fails > 0) verdict = 'HOLD / DO NOT BUY AS-IS (Critical Issues Found)';
+  else if (warns > 0 || score < 85) verdict = 'CHECK WARNINGS / NEGOTIATE PRICE';
+  return { score, verdict, fails, warns };
+}
+
+function updateHeaderScore() {
+  const ov = computeOverall();
+  document.getElementById('headerScore').textContent = `Score: ${ov.score} / 100`;
+}
+
+async function runAudit() {
+  document.getElementById('auditLoading').style.display = 'block';
+  document.getElementById('auditGrid').innerHTML = '';
+  try {
+    const res = await fetch('/api/audit');
+    state.audit = await res.json();
+    document.getElementById('auditLoading').style.display = 'none';
+    document.getElementById('sysSubtitle').textContent = `Host: ${state.audit.hostname} | OS: ${state.audit.os} | Audited: ${state.audit.timestamp}`;
+    const grid = document.getElementById('auditGrid');
+    grid.innerHTML = state.audit.checks.map(c => {
+      const rows = (c.details || []).map(d => `<tr><td>${esc(d.label)}</td><td>${esc(d.value)}</td></tr>`).join('');
+      return `
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-cat">${esc(c.category)}</div>
+              <div class="card-title">${esc(c.title)}</div>
+            </div>
+            ${badgeHtml(c.status)}
+          </div>
+          <div class="card-headline">${esc(c.headline)}</div>
+          <table class="kv-table">${rows}</table>
+          <div class="card-note">${esc(c.notes)}</div>
+        </div>
+      `;
+    }).join('');
+    updateHeaderScore();
+  } catch (e) {
+    document.getElementById('auditLoading').textContent = 'Failed to load audit: ' + e;
+  }
+}
+
+// ---------------- Stress Test ----------------
+async function startStressTest() {
+  const dur = parseInt(document.getElementById('stressDuration').value, 10) || 15;
+  const btn = document.getElementById('btnStartStress');
+  const prog = document.getElementById('stressProgress');
+  const statusEl = document.getElementById('stressStatus');
+  const resBox = document.getElementById('stressResult');
+  btn.disabled = true;
+  resBox.style.display = 'none';
+  prog.style.width = '5%';
+  statusEl.textContent = `Running 100% multi-core CPU load for ${dur} seconds... Watch fan noise and heat!`;
+
+  let elapsed = 0;
+  const timer = setInterval(() => {
+    elapsed += 0.5;
+    prog.style.width = Math.min(95, (elapsed / dur) * 100) + '%';
+  }, 500);
+
+  try {
+    const res = await fetch('/api/stress', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ duration: dur })
+    });
+    const data = await res.json();
+    state.stress = data;
+    prog.style.width = '100%';
+    statusEl.textContent = 'Stress test completed.';
+    resBox.style.display = 'block';
+    resBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <b>Result (${data.cores_stressed} Threads / ${data.duration_sec}s)</b>
+        ${badgeHtml(data.status)}
+      </div>
+      <div style="font-size:13px;margin-bottom:8px">
+        Start Temp: <b>${data.start_temp_c ?? 'N/A'}°C</b> |
+        Peak Temp: <b>${data.peak_temp_c ?? 'N/A'}°C</b> |
+        End Temp: <b>${data.end_temp_c ?? 'N/A'}°C</b>
+      </div>
+      <div style="font-size:13px;color:#cbd5e1">${esc(data.notes)}</div>
+    `;
+    updateHeaderScore();
+  } catch (e) {
+    statusEl.textContent = 'Stress test failed: ' + e;
+  } finally {
+    clearInterval(timer);
+    btn.disabled = false;
+  }
+}
+
+// ---------------- Interactive Mark Helper ----------------
+function markTest(key, status, notes) {
+  state.interactive[key].status = status;
+  state.interactive[key].notes = notes;
+  const b = document.getElementById('badge-' + key);
+  if (b) {
+    b.className = 'badge ' + (status === 'pass' ? 'b-pass' : 'b-fail');
+    b.textContent = status.toUpperCase();
+  }
+  updateHeaderScore();
+}
+
+// ---------------- Display Fullscreen Test ----------------
+const dispColors = [
+  { bg: '#ffffff', name: 'Pure White (Check dark spots / yellowing)' },
+  { bg: '#000000', name: 'Pure Black (Check backlight bleed / stuck bright pixels)' },
+  { bg: '#ff0000', name: 'Pure Red (Check dead sub-pixels)' },
+  { bg: '#00ff00', name: 'Pure Green (Check dead sub-pixels)' },
+  { bg: '#0000ff', name: 'Pure Blue (Check dead sub-pixels)' },
+  { bg: '#808080', name: '50% Gray (Check uniformity)' },
+  { bg: 'linear-gradient(90deg, #000, #fff)', name: 'Grayscale Gradient (Check color banding)' }
+];
+let dispIdx = 0;
+
+function startDisplayTest() {
+  dispIdx = 0;
+  const ov = document.getElementById('displayOverlay');
+  ov.style.display = 'flex';
+  applyDispColor();
+  if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
+}
+function applyDispColor() {
+  const c = dispColors[dispIdx];
+  const ov = document.getElementById('displayOverlay');
+  ov.style.background = c.bg;
+  document.getElementById('displayHint').textContent = `${c.name} (${dispIdx + 1}/${dispColors.length}) — Click or Space for next, ESC to exit`;
+}
+function nextDisplayColor() {
+  dispIdx++;
+  if (dispIdx >= dispColors.length) {
+    exitDisplayTest();
+    return;
+  }
+  applyDispColor();
+}
+function exitDisplayTest() {
+  document.getElementById('displayOverlay').style.display = 'none';
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+}
+
+// ---------------- Keyboard Test ----------------
+const kbRows = [
+  [['Escape','Esc'],['F1','F1'],['F2','F2'],['F3','F3'],['F4','F4'],['F5','F5'],['F6','F6'],['F7','F7'],['F8','F8'],['F9','F9'],['F10','F10'],['F11','F11'],['F12','F12'],['Delete','Del']],
+  [['Backquote','`'],['Digit1','1'],['Digit2','2'],['Digit3','3'],['Digit4','4'],['Digit5','5'],['Digit6','6'],['Digit7','7'],['Digit8','8'],['Digit9','9'],['Digit0','0'],['Minus','-'],['Equal','='],['Backspace','Back']],
+  [['Tab','Tab'],['KeyQ','Q'],['KeyW','W'],['KeyE','E'],['KeyR','R'],['KeyT','T'],['KeyY','Y'],['KeyU','U'],['KeyI','I'],['KeyO','O'],['KeyP','P'],['BracketLeft','['],['BracketRight',']'],['Backslash','\\']],
+  [['CapsLock','Caps'],['KeyA','A'],['KeyS','S'],['KeyD','D'],['KeyF','F'],['KeyG','G'],['KeyH','H'],['KeyJ','J'],['KeyK','K'],['KeyL','L'],['Semicolon',';'],['Quote',"'"],['Enter','Enter']],
+  [['ShiftLeft','L-Shift'],['KeyZ','Z'],['KeyX','X'],['KeyC','C'],['KeyV','V'],['KeyB','B'],['KeyN','N'],['KeyM','M'],['Comma',','],['Period','.'],['Slash','/'],['ShiftRight','R-Shift']],
+  [['ControlLeft','Ctrl'],['MetaLeft','Win/Cmd'],['AltLeft','Alt'],['Space','Space'],['AltRight','R-Alt'],['ControlRight','R-Ctrl'],['ArrowLeft','←'],['ArrowUp','↑'],['ArrowDown','↓'],['ArrowRight','→']]
+];
+const hitKeys = new Set();
+
+function buildKeyboard() {
+  const container = document.getElementById('keyboardGrid');
+  container.innerHTML = kbRows.map(row =>
+    `<div class="kb-row">${row.map(([code, lbl]) => {
+      const w = code === 'Space' ? 'min-width:190px' : (code.includes('Shift') || code === 'Enter' || code === 'Backspace' ? 'min-width:68px' : '');
+      return `<div class="kb-key" data-code="${code}" style="${w}">${lbl}</div>`;
+    }).join('')}</div>`
+  ).join('');
+}
+function resetKeyboard() {
+  hitKeys.clear();
+  document.getElementById('kbCount').textContent = '0';
+  document.getElementById('kbLast').textContent = '-';
+  document.querySelectorAll('.kb-key').forEach(el => el.classList.remove('hit', 'active-now'));
+}
+
+window.addEventListener('keydown', e => {
+  if (document.getElementById('displayOverlay').style.display === 'flex') {
+    if (e.code === 'Escape') exitDisplayTest();
+    else if (e.code === 'Space' || e.code === 'ArrowRight') { e.preventDefault(); nextDisplayColor(); }
+    return;
+  }
+  const activeInteractive = document.getElementById('tab-interactive').classList.contains('active');
+  if (activeInteractive) {
+    if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+    hitKeys.add(e.code);
+    document.getElementById('kbCount').textContent = hitKeys.size;
+    document.getElementById('kbLast').textContent = `${e.code} (${e.key})`;
+    const el = document.querySelector(`.kb-key[data-code="${e.code}"]`);
+    if (el) el.classList.add('hit', 'active-now');
+  }
+});
+window.addEventListener('keyup', e => {
+  const el = document.querySelector(`.kb-key[data-code="${e.code}"]`);
+  if (el) el.classList.remove('active-now');
+});
+
+// ---------------- Trackpad Test ----------------
+let tpMoves = 0, tpLeft = 0, tpRight = 0, tpScroll = 0;
+const tpBox = document.getElementById('trackpadBox');
+function updateTp() {
+  document.getElementById('tpStats').textContent = `Moves: ${tpMoves} | Left: ${tpLeft} | Right: ${tpRight} | Scroll: ${tpScroll}`;
+}
+tpBox.addEventListener('mousemove', () => { tpMoves++; updateTp(); });
+tpBox.addEventListener('mousedown', e => {
+  if (e.button === 0) tpLeft++;
+  else if (e.button === 2) tpRight++;
+  updateTp();
+});
+tpBox.addEventListener('wheel', e => { e.preventDefault(); tpScroll++; updateTp(); }, { passive: false });
+
+// ---------------- Speaker Tone Generator ----------------
+let audioCtx = null;
+function playTone(panVal, freq) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const pan = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.0);
+    if (pan) {
+      pan.pan.value = panVal;
+      osc.connect(gain).connect(pan).connect(audioCtx.destination);
+    } else {
+      osc.connect(gain).connect(audioCtx.destination);
+    }
+    osc.start();
+    osc.stop(audioCtx.currentTime + 1.0);
+  } catch (e) {
+    alert('Audio playback error: ' + e);
+  }
+}
+
+// ---------------- Webcam & Mic ----------------
+let mediaStream = null, micRaf = null;
+async function startCamMic() {
+  stopCamMic();
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    document.getElementById('camPreview').srcObject = mediaStream;
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = ctx.createMediaStreamSource(mediaStream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    const buf = new Uint8Array(analyser.frequencyBinCount);
+    const loop = () => {
+      analyser.getByteFrequencyData(buf);
+      const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
+      document.getElementById('micMeter').style.width = Math.min(100, avg * 2.2) + '%';
+      micRaf = requestAnimationFrame(loop);
+    };
+    loop();
+    document.getElementById('micInfo').textContent = 'Live camera and mic active! Speak to see the bar move.';
+  } catch (e) {
+    document.getElementById('micInfo').textContent = 'Camera/Mic permission denied or no device: ' + e;
+  }
+}
+function stopCamMic() {
+  if (micRaf) cancelAnimationFrame(micRaf);
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+    mediaStream = null;
+  }
+  document.getElementById('camPreview').srcObject = null;
+  document.getElementById('micMeter').style.width = '0%';
+}
+
+// ---------------- Live Port Detector ----------------
+let portTimer = null;
+let baselinePorts = null;
+const detectedEvents = [];
+
+async function togglePortMonitor() {
+  const btn = document.getElementById('btnPortPoll');
+  const log = document.getElementById('portsLiveLog');
+  if (portTimer) {
+    clearInterval(portTimer);
+    portTimer = null;
+    btn.textContent = 'Start Live Port Detector';
+    return;
+  }
+  btn.textContent = 'Stop Live Port Detector';
+  log.innerHTML = 'Capturing baseline devices...';
+  const r0 = await fetch('/api/ports');
+  baselinePorts = await r0.json();
+  const baseUsb = new Set((baselinePorts.usb_devices || []).map(x => x.id + '|' + x.name));
+  const baseVol = new Set(baselinePorts.storage_volumes || []);
+  const baseDisp = new Set(baselinePorts.displays || []);
+  log.innerHTML = `Baseline captured (${baseUsb.size} USB entries, ${baseDisp.size} display(s)). Now plug a pendrive or HDMI cable...`;
+
+  portTimer = setInterval(async () => {
+    try {
+      const r = await fetch('/api/ports');
+      const cur = await r.json();
+      const nowStr = new Date().toLocaleTimeString();
+      for (const u of (cur.usb_devices || [])) {
+        const key = u.id + '|' + u.name;
+        if (!baseUsb.has(key)) {
+          baseUsb.add(key);
+          detectedEvents.unshift(`<div style="color:#34d399">[${nowStr}] NEW USB DEVICE: ${esc(u.name)}</div>`);
+        }
+      }
+      for (const v of (cur.storage_volumes || [])) {
+        if (!baseVol.has(v)) {
+          baseVol.add(v);
+          detectedEvents.unshift(`<div style="color:#38bdf8">[${nowStr}] NEW REMOVABLE DRIVE: ${esc(v)}</div>`);
+        }
+      }
+      for (const d of (cur.displays || [])) {
+        if (!baseDisp.has(d)) {
+          baseDisp.add(d);
+          detectedEvents.unshift(`<div style="color:#fbbf24">[${nowStr}] NEW EXTERNAL DISPLAY: ${esc(d)}</div>`);
+        }
+      }
+      if (detectedEvents.length > 0) {
+        log.innerHTML = detectedEvents.slice(0, 12).join('');
+      }
+    } catch {}
+  }, 1500);
+}
+
+// ---------------- Final Report ----------------
+function renderFinalReport() {
+  const ov = computeOverall();
+  document.getElementById('finalVerdictTitle').textContent = `Overall Verdict: ${ov.verdict} (${ov.score}/100)`;
+  document.getElementById('finalVerdictSub').textContent = `Critical Fails: ${ov.fails} | Warnings: ${ov.warns}`;
+  const tbody = document.getElementById('finalReportBody');
+  const rows = [];
+  if (state.audit) {
+    for (const c of state.audit.checks) {
+      rows.push(`<tr><td><b>${esc(c.category)}</b></td><td>${badgeHtml(c.status)}</td><td><div>${esc(c.headline)}</div><small style="color:var(--muted)">${esc(c.notes)}</small></td></tr>`);
+    }
+  }
+  if (state.stress) {
+    rows.push(`<tr><td><b>CPU Stress Test</b></td><td>${badgeHtml(state.stress.status)}</td><td><div>Peak: ${state.stress.peak_temp_c ?? 'N/A'}°C (${state.stress.duration_sec}s)</div><small style="color:var(--muted)">${esc(state.stress.notes)}</small></td></tr>`);
+  } else {
+    rows.push(`<tr><td><b>CPU Stress Test</b></td><td>${badgeHtml('untested')}</td><td>Not run yet (Go to Tab 2)</td></tr>`);
+  }
+  for (const k of Object.keys(state.interactive)) {
+    const it = state.interactive[k];
+    rows.push(`<tr><td><b>${esc(it.title)}</b></td><td>${badgeHtml(it.status)}</td><td>${esc(it.notes)}</td></tr>`);
+  }
+  tbody.innerHTML = rows.join('');
+}
+
+async function exportHtmlReport() {
+  const ov = computeOverall();
+  const res = await fetch('/api/report', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      audit: state.audit,
+      stress: state.stress,
+      interactive: state.interactive,
+      overall: ov
+    })
+  });
+  const data = await res.json();
+  const banner = document.getElementById('exportBanner');
+  banner.style.display = 'block';
+  banner.innerHTML = `Report saved successfully to: <code>${esc(data.path)}</code>`;
+}
+
+buildKeyboard();
+runAudit();
+</script>
+</body>
+</html>
